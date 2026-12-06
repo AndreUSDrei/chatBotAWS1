@@ -6,7 +6,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://44.203.191.31:5000/search",
+        "url": "http://<IP-DA-EC2>:5000/search",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={\n  \"query\": \"{{ $json.body.pergunta || $json.body.query || $json.body.user_message }}\"\n}",

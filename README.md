@@ -58,8 +58,8 @@ O **ERP Helpper** é um agente de Inteligência Artificial multicanal projetado 
 | Recurso | Ambiente | Status | Link de Acesso |
 | :--- | :--- | :---: | :--- |
 | 🌐 **Frontend Web (Chat)** | GitHub Pages | Online | [Acessar Interface do Chatbot](https://AndreUSDrei.github.io/chatBotAWS1/) |
-| ⚡ **Search API (Flask/ChromaDB)** | AWS EC2 (Academy) | Ativo durante a sessão do lab | `http://<IP-DA-EC2>:5000/search` — o IP público muda a cada início de sessão; consulte a aba Outputs da pilha `erp-helpper-stack` |
-| ❤️ **Health Check da API** | AWS EC2 (Academy) | Ativo durante a sessão do lab | `http://<IP-DA-EC2>:5000/health` |
+| ⚡ **Search API (Flask/ChromaDB)** | AWS EC2 + API Gateway | Ativo durante a sessão do lab | `https://cyw6we521l.execute-api.us-east-1.amazonaws.com/search` (HTTPS via API Gateway; o backend aponta para a EC2, cujo IP muda a cada sessão) |
+| ❤️ **Health Check da API** | AWS EC2 + API Gateway | Ativo durante a sessão do lab | `https://cyw6we521l.execute-api.us-east-1.amazonaws.com/health` |
 | 🔄 **Webhook do Orquestrador** | n8n Cloud | Ativo | `https://unoerpai.app.n8n.cloud/webhook/c7683d30-5ffb-448b-a9cb-2dac0ac443bb` |
 | 📦 **Workflow n8n Exportado** | Repositório | Disponível | [Arquivo JSON do Fluxo](n8n/workflow_uno_erp_helpper.json) |
 | 📞 **Canal de Voz (simulação local)** | Local | Simulação | Script `test_voice.py` com ElevenLabs TTS; integração telefônica via Twilio não implementada |
@@ -131,6 +131,7 @@ flowchart TD
     end
 
     subgraph AWSCloud ["AWS Cloud (Regiao us-east-1)"]
+        APIGW["Amazon API Gateway (HTTP API)\nHTTPS publico: cyw6we521l.execute-api.us-east-1.amazonaws.com"]
         subgraph VPC ["VPC Padrao / Seguranca de Rede"]
             SG["Security Group (erp-helpper-dev-sg)\nPortas: 22 (SSH), 80 (HTTP), 443 (HTTPS), 5000 (Search API)"]
             
@@ -145,7 +146,7 @@ flowchart TD
         end
 
         subgraph ObservabilitySecurity ["Observabilidade e Governanca"]
-            CW["Amazon CloudWatch\nLogs da Search API + Metricas de CPU/RAM\nAlarme de Alta Utilizacao (>80%)"]
+            CW["Amazon CloudWatch\nMetricas de CPU\nAlarme de Alta Utilizacao (>80%)"]
             IAM["IAM LabRole / LabInstanceProfile\nControle de Acessos Least Privilege"]
             EnvFile["Arquivo .env na EC2\n(chaves OpenAI / ElevenLabs)"]
         end
@@ -159,12 +160,13 @@ flowchart TD
     UserBrowser -->|"HTTPS"| Pages
     Pages -->|"POST (HTTPS)"| N8NHub
     
-    N8NHub -->|"POST /search (REST)"| SG
+    N8NHub -->|"POST /search (HTTPS)"| APIGW
+    APIGW -->|"HTTP :5000"| SG
     SG --> EC2
 
     EC2 <-->|"I/O Alta Velocidade"| EBS
     EC2 -->|"Rotina backup_s3.sh"| S3
-    EC2 -->|"Stream de Logs e Metricas"| CW
+    EC2 -->|"Metricas de CPU"| CW
     EC2 -->|"Leitura de chaves"| EnvFile
     IAM -.->|"Autorizacao de Recursos"| EC2
 
@@ -180,7 +182,8 @@ flowchart TD
 | **Amazon EC2 (`t3.micro`)** | Execução da Search API (Docker) | O **ChromaDB** opera sobre arquivos em disco (`base_de_conhecimento_db/`) utilizando o índice HNSW compilado em C++ e banco SQLite interno. O uso de arquitetura Serverless (como AWS Lambda) exigiria montagem de Amazon EFS e incorreria em *cold-starts* severos (15 a 25 segundos) a cada inicialização para carregar 500+ vetores em memória. A EC2 garante persistência direta em bloco SSD e respostas em milissegundos. |
 | **Amazon EBS (`gp3`)** | Armazenamento de Bloco para a EC2 | Fornece baseline de 3.000 IOPS e 125 MB/s de taxa de transferência independentemente do tamanho do volume, assegurando que as buscas vetoriais por similaridade de cosseno não sofram gargalo de disco. |
 | **Amazon S3** | Armazenamento de Backups e Snapshots | Serviço de armazenamento de objetos com durabilidade de 99,999999999% (11 noves). Utilizado para guardar cópias diárias compactadas (`.tar.gz`) da base de conhecimento vetorial e configurações, viabilizando recuperação rápida contra desastres. |
-| **Amazon CloudFront** | Distribuição de Conteúdo e HTTPS | **Não implantado nesta versão.** Com o domínio padrão `*.cloudfront.net` e o certificado gerenciado da AWS, daria HTTPS à API sem comprar domínio — é a evolução prevista. Hoje o HTTPS existe só no frontend (GitHub Pages) e no webhook do n8n; a Search API é HTTP na porta 5000. |
+| **Amazon API Gateway (HTTP API)** | Ponto de entrada HTTPS público | Fornece o endpoint `https://cyw6we521l.execute-api.us-east-1.amazonaws.com` com TLS gerenciado pela AWS, sem domínio próprio — é o endpoint HTTPS aceito pelo requisito 2 do professor. Repassa as chamadas para a EC2 por HTTP na porta 5000. |
+| **Amazon CloudFront** | Distribuição de Conteúdo e HTTPS | **Não implantado.** Foi tentado para servir o frontend a partir do S3, mas o Learner Lab bloqueia a criação e a listagem de distribuições (sem permissão `cloudfront:CreateDistribution`). O HTTPS do frontend e da API é atendido por GitHub Pages e API Gateway. |
 | **Amazon CloudWatch** | Monitoramento e Métricas | Coleta métricas da EC2 (CPU) e sustenta o alarme de CPU. Os logs da aplicação ficam no console do Docker; a ingestão no CloudWatch Logs não está configurada. |
 | **AWS Systems Manager (SSM) / IAM** | Gestão de Configurações e Acesso | A instância usa `LabInstanceProfile` / `LabRole` do AWS Academy. As chaves da aplicação ficam no arquivo `.env` na EC2 (não no SSM); o template usa o SSM só para descobrir o ID da imagem Ubuntu. |
 
@@ -217,7 +220,7 @@ O fluxo oficial que orquestra a inteligência do ERP Helpper está versionado e 
 
 ### Destaques do Workflow:
 1. **Nós Webhook:** Recebem a pergunta enviada pela interface web ou canal de telefonia.
-2. **Nó HTTP Request:** Consulta a Search API Flask hospedada na AWS (`http://<IP-DA-EC2>:5000/search` — o IP público muda a cada início de sessão do lab; atualize o nó com o IP da aba Outputs da pilha).
+2. **Nó HTTP Request:** Consulta a Search API Flask hospedada na AWS (`https://cyw6we521l.execute-api.us-east-1.amazonaws.com/search` — HTTPS via API Gateway; essa URL é estável entre as sessões, só o backend do gateway precisa ser atualizado quando o IP da EC2 muda).
 3. **Agregação em JavaScript:** Agrupa os trechos dos documentos e consolida as fontes oficiais.
 4. **AI Agent (LangChain) com `gpt-4o-mini`:** Aplica regras rigorosas de amigabilidade, didática passo a passo, proibição de alucinações e tratamento amigável de saudações.
 5. **Higienização em JavaScript:** Converte marcações em HTML seguro e filtra links externos, permitindo apenas URLs do portal oficial `unoerpwiki.herokuapp.com`.
@@ -448,7 +451,8 @@ Na EC2, os logs ficam no console do Docker (`docker compose logs`). A ingestão 
 
 ### 13.2. Endpoint de Health Check (`GET /health`)
 Em estrita conformidade com os requisitos de **AWS Production Readiness**, a API implementa uma rota dedicada para validação contínua de integridade:
-- **Endpoint:** `GET http://<IP-DA-EC2>:5000/health`
+- **Endpoint público (HTTPS):** `GET https://cyw6we521l.execute-api.us-east-1.amazonaws.com/health`
+- **Endpoint direto na EC2 (HTTP, uso interno):** `GET http://<IP-DA-EC2>:5000/health`
 - **Exemplo de Resposta de Sucesso (HTTP 200):**
   ```json
   {
@@ -506,7 +510,7 @@ A aplicação está configurada para operar com isolamento de ambiente através 
 | Parâmetro | Desenvolvimento (`dev`) | Homologação (`hml`) | Produção (`prod`) |
 | :--- | :--- | :--- | :--- |
 | **ENVIRONMENT** | `dev` | `hml` | `prod` |
-| **Search API URL** | `http://127.0.0.1:5000` | `http://hml-api.unoerpai.internal:5000` | `http://<IP-DA-EC2>:5000` (IP dinâmico — ver seção 2) |
+| **Search API URL** | `http://127.0.0.1:5000` | `http://hml-api.unoerpai.internal:5000` | `https://cyw6we521l.execute-api.us-east-1.amazonaws.com` (API Gateway; backend na EC2 com IP dinâmico) |
 | **S3 Backup Bucket** | `erp-helpper-backups-<account-id>-dev` | `erp-helpper-backups-<account-id>-hml` | `erp-helpper-backups-<account-id>-prod` |
 | **Log Level** | `DEBUG` / `INFO` | `INFO` | `WARNING` / `INFO` |
 | **Servidor WSGI** | Flask Dev Server | Gunicorn (2 workers) | Gunicorn (2 workers, sem Nginx) |
@@ -614,7 +618,8 @@ Em conformidade com a diretriz do professor, a tabela a seguir mapeia detalhadam
 | **IAM e Credenciais** | Utiliza-se a `LabRole` e o `LabInstanceProfile` pré-existentes. | Alunos não possuem permissão para criar usuários IAM, criar Roles personalizadas ou editar Policies. | Criação de Role dedicada (`erp-helpper-api-role`) com privilégios mínimos restritos aos recursos exatos (Least Privilege). |
 | **Sessão e Autenticação** | As sessões expiram obrigatoriamente a cada 4 horas (`AWS_SESSION_TOKEN`). | Impossibilita credenciais estáticas de longa duração no GitHub Secrets para deploy contínuo direto. | Utilização de **OpenID Connect (OIDC)** federado entre GitHub Actions e AWS IAM, dispensando credenciais estáticas. |
 | **Ambientes (DEV/HML/PROD)** | Mantém-se apenas um ambiente (`dev`) ativo na mesma conta/VPC. | O laboratório disponibiliza apenas uma conta temporária com saldo e cotas limitadas de instâncias. | Três contas AWS independentes integradas via **AWS Organizations**, isolando VPCs, bancos e faturamentos. |
-| **Domínio e HTTPS** | Utiliza-se HTTPS onde existe sem domínio próprio (GitHub Pages, n8n HTTPS). A Search API é HTTP; o CloudFront daria HTTPS a ela sem domínio próprio, mas não foi implantado no Academy. | O AWS Academy bloqueia o **Amazon Route 53** para compra e delegação de zonas de DNS públicas. | Registro de domínio corporativo no Route 53 com certificado SSL/TLS gratuito emitido via **AWS Certificate Manager (ACM)**. |
+| **Frontend** | Hospedado no GitHub Pages (HTTPS), fora da AWS. O bucket S3 `erp-helpper-frontend-838331457236` já existe com o `index.html` e está pronto para servir como origem. | O CloudFront está bloqueado no Academy (sem permissão para criar ou listar distribuições), então o frontend não pôde ser servido pela AWS com HTTPS. | Em produção: frontend no S3 + CloudFront, com HTTPS e certificado gerenciado pela AWS. |
+| **Domínio e HTTPS** | Todo acesso público é HTTPS, sem domínio próprio: frontend no GitHub Pages, webhook no n8n Cloud e Search API via API Gateway (`https://cyw6we521l.execute-api.us-east-1.amazonaws.com`). | O AWS Academy bloqueia o **Amazon Route 53** (registro de domínio) e o **CloudFront** (criar/listar distribuições). | Registro de domínio corporativo no Route 53 com certificado SSL/TLS gratuito emitido via **AWS Certificate Manager (ACM)**; em produção, o frontend iria para S3 + CloudFront. |
 | **Banco de Dados Vetorial** | ChromaDB embutido em arquivo local no disco EBS da EC2. | Limitações de cota para provisionar clusters gerenciados de grande porte (OpenSearch / Aurora Multi-AZ). | Cluster gerenciado **Amazon OpenSearch Service** ou **Amazon Aurora Serverless v2 com extensão `pgvector`**. |
 | **Alta Disponibilidade e DR** | Instância EC2 única (Single-AZ) em `us-east-1` com backups em S3. | Cotas de laboratório restringem o uso contínuo de Application Load Balancer Multi-AZ e Auto Scaling. | **Auto Scaling Group** com capacidade mínima de 2 instâncias distribuídas em diferentes Zonas de Disponibilidade (Multi-AZ) atrás de um ALB. |
 
@@ -625,8 +630,8 @@ Em conformidade com a diretriz do professor, a tabela a seguir mapeia detalhadam
 Abaixo está o status de cumprimento de todos os itens exigidos na avaliação:
 
 ### Requisitos Obrigatórios
-- [x] **Aplicação funcionando na AWS:** Search API Flask + ChromaDB hospedada em EC2 Ubuntu na região `us-east-1` (IP público dinâmico — ver seção 2; ativa durante a sessão do lab).
-- [x] **HTTPS habilitado (parcial):** Frontend com HTTPS oficial (GitHub Pages) e Webhook com HTTPS (n8n Cloud). A Search API é HTTP na porta 5000 — o CloudFront, que daria HTTPS a ela sem domínio próprio, não foi implantado no Academy.
+- [x] **Aplicação funcionando na AWS:** Search API Flask + ChromaDB hospedada em EC2 Ubuntu na região `us-east-1`, com entrada HTTPS via API Gateway (`https://cyw6we521l.execute-api.us-east-1.amazonaws.com`); ativa durante a sessão do lab.
+- [x] **HTTPS habilitado:** Frontend com HTTPS (GitHub Pages), Webhook com HTTPS (n8n Cloud) e Search API com HTTPS via API Gateway (`https://cyw6we521l.execute-api.us-east-1.amazonaws.com`). Domínio próprio não necessário, conforme o requisito 2.
 - [x] **Código no GitHub:** Repositório público versionado contendo código, documentação modular, Docker, CI/CD e testes.
 - [x] **Nenhuma credencial no repositório:** Uso estrito de variáveis de ambiente com `.gitignore` e modelo `.env.example`.
 - [x] **CI funcionando:** Pipeline GitHub Actions [`.github/workflows/ci.yml`](.github/workflows/ci.yml) validando sintaxe, flake8 e JSONs.

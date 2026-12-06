@@ -116,6 +116,10 @@ não perca tempo com ele; domínio próprio não é obrigatório).
 
 - O template instala a AWS CLI e agenda o backup diário às 03:00
   (`scripts/backup_s3.sh` → bucket `erp-helpper-backups-<ACCOUNT>-dev`).
+  **Verifique sempre com `crontab -l` na instância**: a primeira versão do
+  template instalava o serviço cron mas a entrada não persistia — se o
+  crontab estiver vazio, crie a entrada manualmente com
+  `crontab -e` (`0 3 * * * /home/ubuntu/app/scripts/backup_s3.sh`).
 - Para rodar um backup agora: `bash scripts/backup_s3.sh` na EC2 e confira
   com `aws s3 ls s3://erp-helpper-backups-<ACCOUNT>-dev/backups/`.
 - Para testar o restore: `bash scripts/restore_s3.sh` e depois

@@ -6,7 +6,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://<IP-DA-EC2>:5000/search",
+        "url": "https://i8hgbaakk6.execute-api.us-east-1.amazonaws.com/search",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={\n  \"query\": \"{{ $json.body.pergunta || $json.body.query || $json.body.user_message }}\"\n}",

@@ -222,7 +222,7 @@ O fluxo oficial que orquestra a inteligência do ERP Helpper está versionado e 
 
 ### Destaques do Workflow:
 1. **Nós Webhook:** Recebem a pergunta enviada pela interface web ou canal de telefonia.
-2. **Nó HTTP Request:** Consulta a Search API Flask hospedada na AWS (`https://cyw6we521l.execute-api.us-east-1.amazonaws.com/search` — HTTPS via API Gateway; essa URL é estável entre as sessões, só o backend do gateway precisa ser atualizado quando o IP da EC2 muda).
+2. **Nó HTTP Request:** Consulta a Search API Flask hospedada na AWS (`https://i8hgbaakk6.execute-api.us-east-1.amazonaws.com/search` — HTTPS via API Gateway do ambiente PROD; essa URL é estável entre as sessões, só o backend do gateway precisa ser atualizado quando o IP da EC2 muda).
 3. **Agregação em JavaScript:** Agrupa os trechos dos documentos e consolida as fontes oficiais.
 4. **AI Agent (LangChain) com `gpt-4o-mini`:** Aplica regras rigorosas de amigabilidade, didática passo a passo, proibição de alucinações e tratamento amigável de saudações.
 5. **Higienização em JavaScript:** Converte marcações em HTML seguro e filtra links externos, permitindo apenas URLs do portal oficial `unoerpwiki.herokuapp.com`.

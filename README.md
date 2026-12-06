@@ -60,6 +60,8 @@ O **ERP Helpper** é um agente de Inteligência Artificial multicanal projetado 
 | 🌐 **Frontend Web (Chat)** | GitHub Pages | Online | [Acessar Interface do Chatbot](https://AndreUSDrei.github.io/chatBotAWS1/) |
 | ⚡ **Search API (Flask/ChromaDB)** | AWS EC2 + API Gateway | Ativo durante a sessão do lab | `https://cyw6we521l.execute-api.us-east-1.amazonaws.com/search` (HTTPS via API Gateway; o backend aponta para a EC2, cujo IP muda a cada sessão) |
 | ❤️ **Health Check da API** | AWS EC2 + API Gateway | Ativo durante a sessão do lab | `https://cyw6we521l.execute-api.us-east-1.amazonaws.com/health` |
+| ⚡ **Search API — PROD** | AWS EC2 + API Gateway | Ativo durante a sessão do lab | `https://i8hgbaakk6.execute-api.us-east-1.amazonaws.com/search` (stack `erp-helpper-stack-prod`, EC2 i-07bc74bd390c5fe58, IP 44.223.19.232 — muda a cada sessão) |
+| ❤️ **Health Check — PROD** | AWS EC2 + API Gateway | Ativo durante a sessão do lab | `https://i8hgbaakk6.execute-api.us-east-1.amazonaws.com/health` |
 | 🔄 **Webhook do Orquestrador** | n8n Cloud | Ativo | `https://unoerpai.app.n8n.cloud/webhook/c7683d30-5ffb-448b-a9cb-2dac0ac443bb` |
 | 📦 **Workflow n8n Exportado** | Repositório | Disponível | [Arquivo JSON do Fluxo](n8n/workflow_uno_erp_helpper.json) |
 | 📞 **Canal de Voz (simulação local)** | Local | Simulação | Script `test_voice.py` com ElevenLabs TTS; integração telefônica via Twilio não implementada |
@@ -482,7 +484,7 @@ O projeto define um alarme de infraestrutura provisionado via IaC (`cloudformati
 3. **Fluxos de Orquestração:** Arquivo `n8n/workflow_uno_erp_helpper.json`.
 
 ### 14.2. Estratégia e Script de Backup (`scripts/backup_s3.sh`)
-- **Frequência:** Diária às 03:00 via Cron (`0 3 * * * /home/ubuntu/app/scripts/backup_s3.sh`), instalado pelo UserData do template CloudFormation e confirmado na instância DEV em 06/12/2026. Primeiro backup executado em 06/12/2026: `backup_vector_db_20261206_161220.tar.gz` (5.278.962 bytes) em `s3://erp-helpper-backups-838331457236-dev/backups/`.
+- **Frequência:** Diária às 03:00 via Cron (`0 3 * * * /home/ubuntu/app/scripts/backup_s3.sh`). O passo 6 do UserData instala o serviço cron, mas a instalação da entrada via pipe não persistiu nas instâncias DEV e PROD (crontab vazio) — as entradas foram criadas manualmente nas duas instâncias em 06/12/2026 e o template foi corrigido para instalar via arquivo com verificação. Verifique sempre com `crontab -l`. Primeiro backup executado em 06/12/2026: `backup_vector_db_20261206_161220.tar.gz` (5.278.962 bytes) em `s3://erp-helpper-backups-838331457236-dev/backups/`.
 - **Procedimento:** Compacta os dados em formato `.tar.gz` com carimbo de data/hora (`backup_vector_db_YYYYMMDD_HHMMSS.tar.gz`) e transfere para o bucket seguro `s3://erp-helpper-backups-[id]/backups/`.
 - **EBS Snapshots:** Não configurado no Academy. Em produção real, usaria-se o Amazon Data Lifecycle Manager (DLM) para snapshots diários do volume EBS com retenção de 7 dias.
 
@@ -506,7 +508,7 @@ A aplicação está configurada para operar com isolamento de ambiente através 
 | Parâmetro | Desenvolvimento (`dev`) | Homologação (`hml`) | Produção (`prod`) |
 | :--- | :--- | :--- | :--- |
 | **ENVIRONMENT** | `dev` | `hml` | `prod` |
-| **Search API URL** | `http://127.0.0.1:5000` | `http://hml-api.unoerpai.internal:5000` | `https://cyw6we521l.execute-api.us-east-1.amazonaws.com` (API Gateway; backend na EC2 com IP dinâmico) |
+| **Search API URL** | `http://127.0.0.1:5000` | `http://hml-api.unoerpai.internal:5000` | `https://i8hgbaakk6.execute-api.us-east-1.amazonaws.com` (API Gateway PROD; backend na EC2 i-07bc74bd390c5fe58, IP dinâmico) |
 | **S3 Backup Bucket** | `erp-helpper-backups-<account-id>-dev` | `erp-helpper-backups-<account-id>-hml` | `erp-helpper-backups-<account-id>-prod` |
 | **Log Level** | `DEBUG` / `INFO` | `INFO` | `WARNING` / `INFO` |
 | **Servidor WSGI** | Flask Dev Server | Gunicorn (2 workers) | Gunicorn (2 workers, sem Nginx) |
@@ -613,7 +615,7 @@ Em conformidade com a diretriz do professor, a tabela a seguir mapeia detalhadam
 | :--- | :--- | :--- | :--- |
 | **IAM e Credenciais** | Utiliza-se a `LabRole` e o `LabInstanceProfile` pré-existentes. | Alunos não possuem permissão para criar usuários IAM, criar Roles personalizadas ou editar Policies. | Criação de Role dedicada (`erp-helpper-api-role`) com privilégios mínimos restritos aos recursos exatos (Least Privilege). |
 | **Sessão e Autenticação** | As sessões expiram obrigatoriamente a cada 4 horas (`AWS_SESSION_TOKEN`). | Impossibilita credenciais estáticas de longa duração no GitHub Secrets para deploy contínuo direto. | Utilização de **OpenID Connect (OIDC)** federado entre GitHub Actions e AWS IAM, dispensando credenciais estáticas. |
-| **Ambientes (DEV/HML/PROD)** | Mantém-se apenas um ambiente (`dev`) ativo na mesma conta/VPC. | O laboratório disponibiliza apenas uma conta temporária com saldo e cotas limitadas de instâncias. | Três contas AWS independentes integradas via **AWS Organizations**, isolando VPCs, bancos e faturamentos. |
+| **Ambientes (DEV/HML/PROD)** | Dois ambientes ativos na mesma conta: DEV (stack `erp-helpper-stack`, API Gateway `cyw6we521l`) e PROD (stack `erp-helpper-stack-prod`, API Gateway `i8hgbaakk6`), cada um com EC2, bucket de backup e alarme próprios. HML não implantado. | O laboratório disponibiliza apenas uma conta temporária com saldo e cotas limitadas de instâncias. | Três contas AWS independentes integradas via **AWS Organizations**, isolando VPCs, bancos e faturamentos. |
 | **Frontend** | Hospedado no GitHub Pages (HTTPS), fora da AWS. O bucket S3 `erp-helpper-frontend-838331457236` já existe com o `index.html` e está pronto para servir como origem. | O CloudFront está bloqueado no Academy (sem permissão para criar ou listar distribuições), então o frontend não pôde ser servido pela AWS com HTTPS. | Em produção: frontend no S3 + CloudFront, com HTTPS e certificado gerenciado pela AWS. |
 | **Domínio e HTTPS** | Todo acesso público é HTTPS, sem domínio próprio: frontend no GitHub Pages, webhook no n8n Cloud e Search API via API Gateway (`https://cyw6we521l.execute-api.us-east-1.amazonaws.com`). | O AWS Academy bloqueia o **Amazon Route 53** (registro de domínio) e o **CloudFront** (criar/listar distribuições). | Registro de domínio corporativo no Route 53 com certificado SSL/TLS gratuito emitido via **AWS Certificate Manager (ACM)**; em produção, o frontend iria para S3 + CloudFront. |
 | **Banco de Dados Vetorial** | ChromaDB embutido em arquivo local no disco EBS da EC2. | Limitações de cota para provisionar clusters gerenciados de grande porte (OpenSearch / Aurora Multi-AZ). | Cluster gerenciado **Amazon OpenSearch Service** ou **Amazon Aurora Serverless v2 com extensão `pgvector`**. |
@@ -626,7 +628,7 @@ Em conformidade com a diretriz do professor, a tabela a seguir mapeia detalhadam
 Abaixo está o status de cumprimento de todos os itens exigidos na avaliação:
 
 ### Requisitos Obrigatórios
-- [x] **Aplicação funcionando na AWS:** Search API Flask + ChromaDB hospedada em EC2 Ubuntu na região `us-east-1`, com entrada HTTPS via API Gateway (`https://cyw6we521l.execute-api.us-east-1.amazonaws.com`); ativa durante a sessão do lab.
+- [x] **Aplicação funcionando na AWS:** Search API Flask + ChromaDB hospedada em EC2 Ubuntu na região `us-east-1`, com entrada HTTPS via API Gateway (`https://cyw6we521l.execute-api.us-east-1.amazonaws.com`); ativa durante a sessão do lab. Ambiente PROD: stack `erp-helpper-stack-prod`, instância i-07bc74bd390c5fe58 (IP 44.223.19.232), API Gateway `https://i8hgbaakk6.execute-api.us-east-1.amazonaws.com`, `/health` HTTP 200 com `environment: prod` e 534 chunks.
 - [x] **HTTPS habilitado:** Frontend com HTTPS (GitHub Pages), Webhook com HTTPS (n8n Cloud) e Search API com HTTPS via API Gateway (`https://cyw6we521l.execute-api.us-east-1.amazonaws.com`). Domínio próprio não necessário, conforme o requisito 2.
 - [x] **Código no GitHub:** Repositório público versionado contendo código, documentação modular, Docker, CI/CD e testes.
 - [x] **Nenhuma credencial no repositório:** Uso estrito de variáveis de ambiente com `.gitignore` e modelo `.env.example`.

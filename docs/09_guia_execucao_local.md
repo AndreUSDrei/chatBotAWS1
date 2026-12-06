@@ -167,7 +167,7 @@ O **n8n** atua como orquestrador central recebendo os dados do chat ou da telefo
    ```
 2. O ngrok exibirá uma URL pública segura (ex.: `https://a1b2-c3d4.ngrok-free.app`).
 3. Acesse o seu painel no n8n Cloud e abra o workflow do ERP Helpper (ou importe o arquivo [`n8n/workflow_uno_erp_helpper.json`](../n8n/workflow_uno_erp_helpper.json)).
-4. No nó **HTTP Request**, altere a URL de `http://44.203.191.31:5000/search` para:
+4. No nó **HTTP Request**, altere a URL de `http://<IP-DA-EC2>:5000/search` para:
    ```text
    https://a1b2-c3d4.ngrok-free.app/search
    ```

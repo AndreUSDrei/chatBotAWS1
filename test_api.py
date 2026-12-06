@@ -2,13 +2,17 @@
 test_api.py - Script de Teste Automatizado do ERP Helpper
 Permite validar o funcionamento das rotas /health e /search (Local ou AWS) e do Webhook do n8n.
 """
+import os
 import sys
 import json
 import urllib.request
 import urllib.error
 
 DEFAULT_LOCAL_BASE = "http://127.0.0.1:5000"
-DEFAULT_AWS_BASE = "http://54.226.72.158:5000"
+# O IP publico da EC2 muda a cada inicio de sessao do lab.
+# Passe o IP atual com a variavel de ambiente AWS_API_BASE, ex.:
+#   AWS_API_BASE=http://3.85.118.87:5000 python test_api.py aws
+DEFAULT_AWS_BASE = os.environ.get("AWS_API_BASE", "http://<IP-DA-EC2>:5000")
 DEFAULT_N8N_URL = "https://unoerpai.app.n8n.cloud/webhook/c7683d30-5ffb-448b-a9cb-2dac0ac443bb"
 
 def testar_health(base_url, nome="Health Check"):

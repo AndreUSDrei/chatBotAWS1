@@ -406,8 +406,8 @@ Para leitura completa do relatório executivo, veja o [Relatório de Riscos e Cu
 ### 12.2. Arquitetura de IAM e Princípio do Menor Privilégio (Least Privilege)
 - **Papel Necessário pela Aplicação:** A Search API precisa apenas de permissões para:
   - `s3:PutObject` e `s3:GetObject` no bucket de backups (`erp-helpper-backups`);
-  - `ssm:GetParameter` para resgatar configurações e chaves;
-  - `logs:CreateLogStream` e `logs:PutLogEvents` para gravação de telemetria no Amazon CloudWatch.
+  - `logs:CreateLogStream` e `logs:PutLogEvents` para gravação de telemetria no Amazon CloudWatch (driver `awslogs` do `docker-compose.yml`, grupo `/aws/ec2/erp-helpper-api`).
+  - A aplicação **não usa** SSM Parameter Store nem Secrets Manager: as chaves ficam no arquivo `.env` na EC2.
 - **Limitação no AWS Academy:** O ambiente acadêmico do AWS Academy bloqueia a criação de usuários IAM, grupos, novas Roles e Policies administrativas.
 - **Mitigação no AWS Academy:** Utiliza-se a `LabRole` e o perfil de instância `LabInstanceProfile` associados à instância EC2, os quais já possuem permissões pré-concedidas para interação com S3, CloudWatch e SSM.
 - **Uso real no deploy atual:** a aplicação não usa SSM nem Secrets Manager; as chaves ficam no arquivo `.env` na EC2. O SSM é usado pelo template apenas para descobrir o ID da imagem Ubuntu.
@@ -420,11 +420,6 @@ Para leitura completa do relatório executivo, veja o [Relatório de Riscos e Cu
         "Effect": "Allow",
         "Action": ["s3:PutObject", "s3:GetObject", "s3:ListBucket"],
         "Resource": ["arn:aws:s3:::erp-helpper-backups-*/*", "arn:aws:s3:::erp-helpper-backups-*"]
-      },
-      {
-        "Effect": "Allow",
-        "Action": ["ssm:GetParameter", "ssm:GetParameters"],
-        "Resource": "arn:aws:ssm:*:*:parameter/erp-helpper/*"
       },
       {
         "Effect": "Allow",

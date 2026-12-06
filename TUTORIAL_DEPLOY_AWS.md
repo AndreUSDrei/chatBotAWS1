@@ -101,7 +101,7 @@ Na seção **Configurações de rede** (*Network settings*):
 
 5. Clique no botão laranja **Executar instância** (*Launch instance*).
 6. Aguarde alguns instantes até o status da instância mudar para **Em execução** (*Running*).
-7. Clique sobre a instância criada e anote o **Endereço IPv4 público** (exemplo: `44.203.191.31`).
+7. Clique sobre a instância criada e anote o **Endereço IPv4 público** (exemplo: `<IP-DA-EC2>`).
 
 ---
 
@@ -327,7 +327,7 @@ O **n8n** é o cérebro que orquestra a comunicação entre a interface do chat,
    *(Se for uma nova instalação, importe o arquivo `n8n/workflow_uno_erp_helpper.json`)*.
 3. Dê um duplo clique no nó **HTTP Request**:
    - No campo **URL**, altere de:
-     `http://44.203.191.31:5000/search`
+     `http://<IP-DA-EC2>:5000/search`
    - Para o **novo IP público da sua AWS**:
      `http://SEU_NOVO_IP_PUBLICO:5000/search`
      *(Ou se configurou o Nginx: `http://SEU_NOVO_IP_PUBLICO/search`)*

@@ -11,9 +11,9 @@ set -euo pipefail
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 BACKUP_DIR="/tmp/erp_helpper_backup_${TIMESTAMP}"
 BACKUP_FILE="backup_vector_db_${TIMESTAMP}.tar.gz"
-S3_BUCKET="${BACKUP_S3_BUCKET:-erp-helpper-backups}"
+S3_BUCKET="${BACKUP_S3_BUCKET:-erp-helpper-backups-838331457236-dev}"
 S3_PATH="s3://${S3_BUCKET}/backups/${BACKUP_FILE}"
-APP_DIR="${APP_DIR:-/app}"
+APP_DIR="${APP_DIR:-/home/ubuntu/app}"
 
 echo "=========================================================="
 echo " [BACKUP] Iniciando rotina de backup: $(date)"
@@ -35,13 +35,13 @@ echo "✅ Arquivo gerado: ${BACKUP_FILE} (${FILESIZE})"
 
 # Enviar para o Amazon S3
 echo "[2/3] Enviando arquivo para o Amazon S3..."
-if command -v aws >/dev/null 2>&1; then
-    aws s3 cp "${BACKUP_DIR}/${BACKUP_FILE}" "${S3_PATH}"
-    echo "✅ Upload concluído com sucesso em: ${S3_PATH}"
-else
-    echo "⚠️ AWS CLI não encontrado no ambiente atual."
-    echo "Simulação de backup salva localmente em: ${BACKUP_DIR}/${BACKUP_FILE}"
+if ! command -v aws >/dev/null 2>&1; then
+    echo "❌ AWS CLI não encontrado. Instale com: sudo apt-get install -y awscli"
+    echo "Backup local preservado em: ${BACKUP_DIR}/${BACKUP_FILE}"
+    exit 1
 fi
+aws s3 cp "${BACKUP_DIR}/${BACKUP_FILE}" "${S3_PATH}"
+echo "✅ Upload concluído com sucesso em: ${S3_PATH}"
 
 # Limpeza local de temporários
 echo "[3/3] Limpando arquivos temporários locais..."

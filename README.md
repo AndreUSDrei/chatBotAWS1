@@ -184,7 +184,7 @@ flowchart TD
 | **Amazon S3** | Armazenamento de Backups e Snapshots | Serviço de armazenamento de objetos com durabilidade de 99,999999999% (11 noves). Utilizado para guardar cópias diárias compactadas (`.tar.gz`) da base de conhecimento vetorial e configurações, viabilizando recuperação rápida contra desastres. |
 | **Amazon API Gateway (HTTP API)** | Ponto de entrada HTTPS público | Fornece o endpoint `https://cyw6we521l.execute-api.us-east-1.amazonaws.com` com TLS gerenciado pela AWS, sem domínio próprio — é o endpoint HTTPS aceito pelo requisito 2 do professor. Repassa as chamadas para a EC2 por HTTP na porta 5000. |
 | **Amazon CloudFront** | Distribuição de Conteúdo e HTTPS | **Não implantado.** Foi tentado para servir o frontend a partir do S3, mas o Learner Lab bloqueia a criação e a listagem de distribuições (sem permissão `cloudfront:CreateDistribution`). O HTTPS do frontend e da API é atendido por GitHub Pages e API Gateway. |
-| **Amazon CloudWatch** | Monitoramento e Métricas | Coleta métricas da EC2 (CPU) e sustenta o alarme de CPU. Os logs da aplicação ficam no console do Docker; a ingestão no CloudWatch Logs não está configurada. |
+| **Amazon CloudWatch** | Monitoramento e Métricas | Coleta métricas da EC2 (CPU), sustenta o alarme de CPU e recebe os logs da aplicação via driver `awslogs` (grupo `/aws/ec2/erp-helpper-api`, confirmado em 06/12/2026). |
 | **AWS Systems Manager (SSM) / IAM** | Gestão de Configurações e Acesso | A instância usa `LabInstanceProfile` / `LabRole` do AWS Academy. As chaves da aplicação ficam no arquivo `.env` na EC2 (não no SSM); o template usa o SSM só para descobrir o ID da imagem Ubuntu. |
 
 Para a especificação completa de cada componente e fluxos de dados, acesse [Arquitetura e Fluxos](docs/04_arquitetura_e_fluxos.md).
@@ -442,7 +442,7 @@ A aplicação utiliza o módulo nativo `logging` do Python, registrando eventos 
 2026-11-22 21:40:01,110 - INFO - Etapa 2: Busca semântica totalizou 8 chunks candidatos.
 2026-11-22 21:40:01,890 - INFO - Resposta final contendo 5 documentos. Tempo total: 1.76 segundos.
 ```
-O `docker-compose.yml` configura o driver `awslogs` (grupo `/aws/ec2/erp-helpper-api`, região `us-east-1`), então os logs do container são enviados ao **Amazon CloudWatch Logs** a partir da reconstrução do container com o compose atualizado. Antes disso, os logs ficavam só no console do Docker (`docker compose logs`).
+O `docker-compose.yml` configura o driver `awslogs` (grupo `/aws/ec2/erp-helpper-api`, região `us-east-1`, stream `api`), e os logs do container são enviados ao **Amazon CloudWatch Logs** — confirmado em 06/12/2026, com eventos de inicialização da API no grupo. Os logs ficam também no console do Docker (`docker compose logs`). Detalhe: a opção `awslogs-stream-prefix` não é aceita pelo Docker da EC2 (só no ECS); usa-se `awslogs-stream: api`.
 
 ### 13.2. Endpoint de Health Check (`GET /health`)
 Em estrita conformidade com os requisitos de **AWS Production Readiness**, a API implementa uma rota dedicada para validação contínua de integridade:
@@ -482,11 +482,12 @@ O projeto define um alarme de infraestrutura provisionado via IaC (`cloudformati
 3. **Fluxos de Orquestração:** Arquivo `n8n/workflow_uno_erp_helpper.json`.
 
 ### 14.2. Estratégia e Script de Backup (`scripts/backup_s3.sh`)
-- **Frequência:** Diária às 03:00 via Cron instalado pelo UserData do template CloudFormation (`0 3 * * * /home/ubuntu/app/scripts/backup_s3.sh`). O agendamento passa a valer nos deploys feitos com o template atualizado.
+- **Frequência:** Diária às 03:00 via Cron (`0 3 * * * /home/ubuntu/app/scripts/backup_s3.sh`), instalado pelo UserData do template CloudFormation e confirmado na instância DEV em 06/12/2026. Primeiro backup executado em 06/12/2026: `backup_vector_db_20261206_161220.tar.gz` (5.278.962 bytes) em `s3://erp-helpper-backups-838331457236-dev/backups/`.
 - **Procedimento:** Compacta os dados em formato `.tar.gz` com carimbo de data/hora (`backup_vector_db_YYYYMMDD_HHMMSS.tar.gz`) e transfere para o bucket seguro `s3://erp-helpper-backups-[id]/backups/`.
 - **EBS Snapshots:** Não configurado no Academy. Em produção real, usaria-se o Amazon Data Lifecycle Manager (DLM) para snapshots diários do volume EBS com retenção de 7 dias.
 
 ### 14.3. Estratégia e Teste de Restore (`scripts/restore_s3.sh`)
+- **Teste realizado em 06/12/2026:** `scripts/restore_s3.sh` executado com o backup real do S3 (`backup_vector_db_20261206_161220.tar.gz`), validação de diretórios e arquivos concluída com sucesso, container reiniciado e `/health` voltando HTTP 200 com 534 chunks.
 - **Procedimento:** Em caso de corrupção ou perda de dados:
   1. O script localiza o snapshot mais recente no Amazon S3 (ou arquivo indicado);
   2. Interrompe momentaneamente o container da API (`docker compose stop`);
@@ -631,10 +632,10 @@ Abaixo está o status de cumprimento de todos os itens exigidos na avaliação:
 - [x] **Nenhuma credencial no repositório:** Uso estrito de variáveis de ambiente com `.gitignore` e modelo `.env.example`.
 - [x] **CI funcionando:** Pipeline GitHub Actions [`.github/workflows/ci.yml`](.github/workflows/ci.yml) validando sintaxe, flake8 e JSONs.
 - [x] **CD implementado ou documentado:** Pipeline [`.github/workflows/cd.yml`](.github/workflows/cd.yml) implementada e restrições do Academy documentadas.
-- [x] **Logs disponíveis:** Logging estruturado em Python (`INFO`, `WARN`, `ERROR`) com captura via console Docker (ingestão no CloudWatch Logs não configurada).
+- [x] **Logs disponíveis:** Logging estruturado em Python (`INFO`, `WARN`, `ERROR`) com ingestão no CloudWatch Logs (driver `awslogs`, grupo `/aws/ec2/erp-helpper-api`), confirmado em 06/12/2026.
 - [x] **CloudWatch utilizado quando aplicável:** Métricas da EC2 coletadas e Alarme de CPU provisionado via IaC.
-- [x] **Backup definido:** Scripts de backup e restore ([scripts/backup_s3.sh](scripts/backup_s3.sh), [scripts/restore_s3.sh](scripts/restore_s3.sh)) e agendamento por Cron no template CloudFormation (vale a partir do próximo deploy com o template atualizado).
-- [x] **Restore definido:** Procedimento testado em shell script ([scripts/restore_s3.sh](scripts/restore_s3.sh)) com validação pós-recuperação.
+- [x] **Backup automático ativo:** Scripts de backup e restore ([scripts/backup_s3.sh](scripts/backup_s3.sh), [scripts/restore_s3.sh](scripts/restore_s3.sh)), Cron diário às 03:00 confirmado na instância DEV e primeiro backup no S3 em 06/12/2026.
+- [x] **Restore testado:** Procedimento executado com backup real do S3 em 06/12/2026 ([scripts/restore_s3.sh](scripts/restore_s3.sh)), com validação pós-recuperação e `/health` HTTP 200.
 - [x] **Diagrama AWS:** Diagrama Mermaid detalhado da arquitetura em nuvem na Seção 3.2.
 - [x] **Serviços AWS justificados:** Tabela comparativa e técnica justificando EC2, EBS, S3 e CloudWatch na Seção 3.3 (CloudFront documentado como evolução futura, não implantado).
 - [x] **Configuração preparada para ambientes:** Variável `ENVIRONMENT` implementada para alternar entre `dev`, `hml` e `prod`.
@@ -651,7 +652,7 @@ Abaixo está o status de cumprimento de todos os itens exigidos na avaliação:
 - [x] **CloudWatch Alarm:** Alarme de sobrecarga de CPU configurado no CloudFormation.
 - [x] **Health Check:** Endpoints `GET /health` e `GET /` operacionais retornando status UP, uptime e diagnóstico do banco.
 - [x] **Teste de carga:** Script concorrente em Python ([scripts/load_test.py](scripts/load_test.py)) com relatório de throughput e p95 **do endpoint `/health`** (o `/search` não foi testado sob carga).
-- [ ] **Restore efetivamente testado:** Script de restauração existe (`scripts/restore_s3.sh`), mas ainda não foi validado com um backup real no S3.
+- [x] **Restore efetivamente testado:** Validado em 06/12/2026 com o backup real `backup_vector_db_20261206_161220.tar.gz` do S3.
 - [x] **Rollback automatizado:** Procedimento de reversão rápida de contêiner e imagem.
 - [x] **Estratégia de Disaster Recovery:** RPO de 24h e RTO de < 8 min definidos para o banco vetorial.
 

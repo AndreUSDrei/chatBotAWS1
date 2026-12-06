@@ -12,7 +12,7 @@ Este documento descreve as alternativas e o resumo técnico para realizar o depl
 | Componente | Ambiente | URL / Endpoint |
 | :--- | :--- | :--- |
 | 🌐 **Frontend Web (Chatbot)** | Produção (GitHub Pages) | [https://AndreUSDrei.github.io/chatBotAWS1/](https://AndreUSDrei.github.io/chatBotAWS1/) |
-| ⚡ **Search API (Flask/ChromaDB)** | Produção (AWS EC2) | `http://44.203.191.31:5000/search` |
+| ⚡ **Search API (Flask/ChromaDB)** | Produção (AWS EC2) | `http://<IP-DA-EC2>:5000/search` |
 | 🔄 **Webhook do n8n (Orquestrador)** | Produção (n8n Cloud) | `https://unoerpai.app.n8n.cloud/webhook/c7683d30-5ffb-448b-a9cb-2dac0ac443bb` |
 | 📦 **Workflow n8n Exportado** | Repositório | [`n8n/workflow_uno_erp_helpper.json`](../n8n/workflow_uno_erp_helpper.json) |
 

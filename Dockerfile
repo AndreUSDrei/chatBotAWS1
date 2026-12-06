@@ -24,4 +24,4 @@ COPY . .
 EXPOSE 5000
 
 # Comando para iniciar o servidor
-CMD ["python", "main.py"]
+CMD ["gunicorn", "--workers", "2", "--bind", "0.0.0.0:5000", "main:app"]

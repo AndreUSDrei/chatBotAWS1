@@ -78,7 +78,7 @@ Preencha exatamente como descrito abaixo:
 Quando o status estiver verde:
 1. Clique na aba **Saídas** (*Outputs*) no topo da sua pilha `erp-helpper-stack`.
 2. Você verá as informações essenciais da sua máquina:
-   - **`PublicIP`**: O endereço IP público da sua EC2 (exemplo: `54.226.72.158`).
+   - **`PublicIP`**: O endereço IP público da sua EC2 (exemplo: `<IP-DA-EC2>`).
    - **`HealthCheckURL`**: `http://<SEU_IP>:5000/health`
    - **`SearchAPIURL`**: `http://<SEU_IP>:5000/search`
 

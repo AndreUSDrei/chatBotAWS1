@@ -8,8 +8,8 @@
 
 set -euo pipefail
 
-S3_BUCKET="${BACKUP_S3_BUCKET:-erp-helpper-backups}"
-APP_DIR="${APP_DIR:-/app}"
+S3_BUCKET="${BACKUP_S3_BUCKET:-erp-helpper-backups-838331457236-dev}"
+APP_DIR="${APP_DIR:-/home/ubuntu/app}"
 RESTORE_TMP="/tmp/restore_db"
 BACKUP_SPECIFIC="${1:-}"
 

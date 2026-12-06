@@ -150,7 +150,10 @@ Resources:
           apt-get install -y awscli cron
           systemctl enable cron
           systemctl start cron
-          (crontab -l 2>/dev/null; echo "0 3 * * * APP_DIR=/home/ubuntu/app BACKUP_S3_BUCKET=erp-helpper-backups-${AWS::AccountId}-${EnvironmentName} /home/ubuntu/app/scripts/backup_s3.sh >> /var/log/erp-helpper-backup.log 2>&1") | crontab -
+          chmod +x /home/ubuntu/app/scripts/*.sh
+          printf '%s\n' "0 3 * * * APP_DIR=/home/ubuntu/app BACKUP_S3_BUCKET=erp-helpper-backups-${AWS::AccountId}-${EnvironmentName} /home/ubuntu/app/scripts/backup_s3.sh >> /var/log/erp-helpper-backup.log 2>&1" > /tmp/erp-helpper-cron
+          crontab /tmp/erp-helpper-cron
+          crontab -l | grep -q backup_s3.sh && echo "Cron de backup instalado." || echo "ATENCAO: falha ao instalar o cron de backup - verifique com crontab -l." 
           echo "ERP Helpper inicializado com sucesso!"
       Tags:
         - Key: Name

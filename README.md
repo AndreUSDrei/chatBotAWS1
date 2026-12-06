@@ -1,7 +1,7 @@
 # 🤖 ERP Helpper — Assistente Inteligente Multicanal (RAG) para UNO ERP
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Status-Em%20Produção-success?style=for-the-badge" alt="Status">
+  <img src="https://img.shields.io/badge/Status-AWS%20Academy-blue?style=for-the-badge" alt="Status">
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge&logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/Flask-2.x-black?style=for-the-badge&logo=flask&logoColor=white" alt="Flask">
   <img src="https://img.shields.io/badge/ChromaDB-Vector%20DB-orange?style=for-the-badge" alt="ChromaDB">
@@ -48,7 +48,7 @@ O **ERP Helpper** é um agente de Inteligência Artificial multicanal projetado 
 - **A Solução:** Um assistente virtual baseado em **RAG** (*Retrieval-Augmented Generation*) que consulta a base oficial do ERP em um banco vetorial de alta performance (**ChromaDB**) e formula respostas estruturadas sem alucinações.
 - **Evolução Multicanal:**
   - **Fase 1 (Web Chat):** Interface conversacional web ágil e moderna com histórico e fontes oficiais.
-  - **Fase 2 (Canal Telefônico / Voz):** Atendimento por ligação telefônica humanizada com síntese de voz neural (**ElevenLabs**) e reconhecimento de voz em tempo real (**Full Duplex**).
+  - **Fase 2 (Canal Telefônico / Voz):** Atendimento por ligação telefônica humanizada com síntese de voz neural (**ElevenLabs**) e reconhecimento de voz em tempo real (**Full Duplex**). *(Status: simulação local com `test_voice.py`; sem integração telefônica.)*
 - **Alinhamento com Stakeholders:** Todo o escopo, requisitos e priorizações foram validados em reuniões técnicas com o representante da empresa parceira, **Tiago Garcia Amato**, e a coordenação de projeto (**Cesar**).
 
 ---
@@ -58,11 +58,11 @@ O **ERP Helpper** é um agente de Inteligência Artificial multicanal projetado 
 | Recurso | Ambiente | Status | Link de Acesso |
 | :--- | :--- | :---: | :--- |
 | 🌐 **Frontend Web (Chat)** | GitHub Pages | Online | [Acessar Interface do Chatbot](https://AndreUSDrei.github.io/chatBotAWS1/) |
-| ⚡ **Search API (Flask/ChromaDB)** | AWS EC2 (Produção) | Ativo | `http://54.226.72.158:5000/search` |
-| ❤️ **Health Check da API** | AWS EC2 (Produção) | Ativo | `http://54.226.72.158:5000/health` |
+| ⚡ **Search API (Flask/ChromaDB)** | AWS EC2 (Academy) | Ativo durante a sessão do lab | `http://<IP-DA-EC2>:5000/search` — o IP público muda a cada início de sessão; consulte a aba Outputs da pilha `erp-helpper-stack` |
+| ❤️ **Health Check da API** | AWS EC2 (Academy) | Ativo durante a sessão do lab | `http://<IP-DA-EC2>:5000/health` |
 | 🔄 **Webhook do Orquestrador** | n8n Cloud | Ativo | `https://unoerpai.app.n8n.cloud/webhook/c7683d30-5ffb-448b-a9cb-2dac0ac443bb` |
 | 📦 **Workflow n8n Exportado** | Repositório | Disponível | [Arquivo JSON do Fluxo](n8n/workflow_uno_erp_helpper.json) |
-| 📞 **Gateway Telefônico (Canal de Voz)** | Telecom | Homologação | Integrado via Twilio / ElevenLabs |
+| 📞 **Canal de Voz (simulação local)** | Local | Simulação | Script `test_voice.py` com ElevenLabs TTS; integração telefônica via Twilio não implementada |
 
 Para o passo a passo completo voltado aos integrantes da equipe de PI, consulte o [Tutorial Passo a Passo de Deploy na AWS](TUTORIAL_DEPLOY_AWS.md). Para detalhes adicionais da arquitetura em nuvem, consulte o [Guia de Deploy](docs/10_guia_deploy.md).
 
@@ -78,7 +78,7 @@ flowchart LR
     subgraph Canais ["Canais e Usuarios"]
         User["Usuario"]
         Web["Frontend Web - index.html"]
-        Voice["Gateway Telefonico - Twilio / VoIP"]
+        Voice["Canal de Voz - Simulacao Local (ElevenLabs)"]
     end
 
     subgraph Orquestracao ["Orquestracao"]
@@ -122,8 +122,8 @@ Para atender a todos os requisitos do **AWS Production Readiness**, a infraestru
 flowchart TD
     subgraph PublicAccess ["Acesso Publico Seguro (HTTPS)"]
         UserBrowser["Navegador Web do Usuario"]
-        TwilioGateway["Gateway VoIP / Telefonia"]
-        CloudFront["Amazon CloudFront (CDN + SSL HTTPS)"]
+        VoiceSim["Simulacao de Voz Local\ntest_voice.py + ElevenLabs"]
+        Pages["GitHub Pages (HTTPS)\nFrontend index.html"]
     end
 
     subgraph IntegrationLayer ["Camada de Orquestracao"]
@@ -132,7 +132,7 @@ flowchart TD
 
     subgraph AWSCloud ["AWS Cloud (Regiao us-east-1)"]
         subgraph VPC ["VPC Padrao / Seguranca de Rede"]
-            SG["Security Group (erp-helpper-sg)\nPortas: 22 (SSH), 80 (HTTP), 443 (HTTPS), 5000 (Search API)"]
+            SG["Security Group (erp-helpper-dev-sg)\nPortas: 22 (SSH), 80 (HTTP), 443 (HTTPS), 5000 (Search API)"]
             
             subgraph EC2Layer ["Camada Computacional"]
                 EC2["Amazon EC2 (t3.micro / Ubuntu 22.04 LTS)\nerp-helpper-dev-api\nDocker Container (Gunicorn/Flask :5000)"]
@@ -147,7 +147,7 @@ flowchart TD
         subgraph ObservabilitySecurity ["Observabilidade e Governanca"]
             CW["Amazon CloudWatch\nLogs da Search API + Metricas de CPU/RAM\nAlarme de Alta Utilizacao (>80%)"]
             IAM["IAM LabRole / LabInstanceProfile\nControle de Acessos Least Privilege"]
-            SSM["AWS Systems Manager Parameter Store\nGestao de Variaveis de Ambiente"]
+            EnvFile["Arquivo .env na EC2\n(chaves OpenAI / ElevenLabs)"]
         end
     end
 
@@ -156,17 +156,16 @@ flowchart TD
         ElevenLabs["ElevenLabs API (TTS Neural)"]
     end
 
-    UserBrowser -->|"HTTPS (Porta 443)"| CloudFront
-    CloudFront -->|"HTTPS"| N8NHub
-    TwilioGateway -->|"Audio/Webhook"| N8NHub
-
+    UserBrowser -->|"HTTPS"| Pages
+    Pages -->|"POST (HTTPS)"| N8NHub
+    
     N8NHub -->|"POST /search (REST)"| SG
     SG --> EC2
 
     EC2 <-->|"I/O Alta Velocidade"| EBS
     EC2 -->|"Rotina backup_s3.sh"| S3
     EC2 -->|"Stream de Logs e Metricas"| CW
-    EC2 -->|"Leitura de Credenciais"| SSM
+    EC2 -->|"Leitura de chaves"| EnvFile
     IAM -.->|"Autorizacao de Recursos"| EC2
 
     EC2 <-->|"Expansao e Rerank"| OpenAI
@@ -181,9 +180,9 @@ flowchart TD
 | **Amazon EC2 (`t3.micro`)** | Execução da Search API (Docker) | O **ChromaDB** opera sobre arquivos em disco (`base_de_conhecimento_db/`) utilizando o índice HNSW compilado em C++ e banco SQLite interno. O uso de arquitetura Serverless (como AWS Lambda) exigiria montagem de Amazon EFS e incorreria em *cold-starts* severos (15 a 25 segundos) a cada inicialização para carregar 500+ vetores em memória. A EC2 garante persistência direta em bloco SSD e respostas em milissegundos. |
 | **Amazon EBS (`gp3`)** | Armazenamento de Bloco para a EC2 | Fornece baseline de 3.000 IOPS e 125 MB/s de taxa de transferência independentemente do tamanho do volume, assegurando que as buscas vetoriais por similaridade de cosseno não sofram gargalo de disco. |
 | **Amazon S3** | Armazenamento de Backups e Snapshots | Serviço de armazenamento de objetos com durabilidade de 99,999999999% (11 noves). Utilizado para guardar cópias diárias compactadas (`.tar.gz`) da base de conhecimento vetorial e configurações, viabilizando recuperação rápida contra desastres. |
-| **Amazon CloudFront / API Gateway** | Distribuição de Conteúdo e HTTPS | Fornece terminação SSL/TLS gerenciada com certificados oficiais da AWS, cumprindo a exigência de acesso 100% sob **HTTPS** sem custos adicionais de aquisição de domínios customizados. |
-| **Amazon CloudWatch** | Monitoramento e Métricas | Centraliza a coleta de métricas de telemetria da EC2 (CPU, Disco, Rede) e registros de aplicação (CloudWatch Logs), permitindo a configuração de **CloudWatch Alarms** para alertar a equipe caso o consumo de processamento ultrapasse 80%. |
-| **AWS Systems Manager (SSM) / IAM** | Gestão de Configurações e Acesso | Permite o provisionamento seguro da instância utilizando `LabInstanceProfile` / `LabRole` no AWS Academy, evitando armazenamento de credenciais de longa duração dentro da máquina virtual. |
+| **Amazon CloudFront** | Distribuição de Conteúdo e HTTPS | **Não implantado nesta versão.** Com o domínio padrão `*.cloudfront.net` e o certificado gerenciado da AWS, daria HTTPS à API sem comprar domínio — é a evolução prevista. Hoje o HTTPS existe só no frontend (GitHub Pages) e no webhook do n8n; a Search API é HTTP na porta 5000. |
+| **Amazon CloudWatch** | Monitoramento e Métricas | Coleta métricas da EC2 (CPU) e sustenta o alarme de CPU. Os logs da aplicação ficam no console do Docker; a ingestão no CloudWatch Logs não está configurada. |
+| **AWS Systems Manager (SSM) / IAM** | Gestão de Configurações e Acesso | A instância usa `LabInstanceProfile` / `LabRole` do AWS Academy. As chaves da aplicação ficam no arquivo `.env` na EC2 (não no SSM); o template usa o SSM só para descobrir o ID da imagem Ubuntu. |
 
 Para a especificação completa de cada componente e fluxos de dados, acesse [Arquitetura e Fluxos](docs/04_arquitetura_e_fluxos.md).
 
@@ -193,7 +192,7 @@ Para a especificação completa de cada componente e fluxos de dados, acesse [Ar
 
 ### Requisitos Funcionais em Destaque
 - **RF01:** Atender via Chatbot na web.
-- **RF02 & RF10:** Interação exclusiva por voz em chamada telefônica via Gateway VoIP/Twilio.
+- **RF02 & RF10:** Interação por voz em chamada telefônica via Gateway VoIP/Twilio. **Status: não implementado** — a voz existe só como simulação local (`test_voice.py` + ElevenLabs TTS).
 - **RF03 & RF04:** Consulta à base vetorial e respostas imediatas a dúvidas frequentes.
 - **RF05:** Escalonamento automático para o Suporte N1 em dúvidas complexas/não resolvidas.
 - **RF06:** Atualização contínua e reindexação da base de conhecimento.
@@ -218,7 +217,7 @@ O fluxo oficial que orquestra a inteligência do ERP Helpper está versionado e 
 
 ### Destaques do Workflow:
 1. **Nós Webhook:** Recebem a pergunta enviada pela interface web ou canal de telefonia.
-2. **Nó HTTP Request:** Consulta a Search API Flask hospedada na AWS (`http://54.226.72.158:5000/search`).
+2. **Nó HTTP Request:** Consulta a Search API Flask hospedada na AWS (`http://<IP-DA-EC2>:5000/search` — o IP público muda a cada início de sessão do lab; atualize o nó com o IP da aba Outputs da pilha).
 3. **Agregação em JavaScript:** Agrupa os trechos dos documentos e consolida as fontes oficiais.
 4. **AI Agent (LangChain) com `gpt-4o-mini`:** Aplica regras rigorosas de amigabilidade, didática passo a passo, proibição de alucinações e tratamento amigável de saudações.
 5. **Higienização em JavaScript:** Converte marcações em HTML seguro e filtra links externos, permitindo apenas URLs do portal oficial `unoerpwiki.herokuapp.com`.
@@ -324,8 +323,11 @@ O repositório está organizado de forma clara e modular:
 chatBotAWS1/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                     # Pipeline de CI/CD do GitHub Actions
+│       ├── ci.yml                     # Pipeline de CI do GitHub Actions
+│       └── cd.yml                     # Pipeline de CD via SSH (exige Secrets — ver seção 10.2)
 ├── base_de_conhecimento_db/           # Base vetorial persistente do ChromaDB
+├── cloudformation/
+│   └── aws-infrastructure.yaml        # Template IaC (EC2, Security Group, S3, Alarme CloudWatch)
 ├── docs/                              # 📚 Documentação Técnica Completa
 │   ├── 01_contexto_e_visao_geral.md   # Contexto de negócio, objetivos e histórico
 │   ├── 02_requisitos.md               # RF01-RF10 e RNF01-RNF09 com critérios
@@ -341,6 +343,10 @@ chatBotAWS1/
 │   └── 12_fundamentacao_teorica_e_metricas.md # Embasa­mento teórico, KPIs e referências ABNT
 ├── n8n/
 │   └── workflow_uno_erp_helpper.json  # Workflow oficial exportado para importação
+├── scripts/
+│   ├── backup_s3.sh                   # Backup da base vetorial para o S3
+│   ├── restore_s3.sh                  # Restore da base vetorial a partir do S3
+│   └── load_test.py                   # Teste de carga do endpoint /health
 ├── test_api.py                        # Script de validação e testes da Search API / Webhook
 ├── test_voice.py                      # Simulador do Canal de Voz com ElevenLabs TTS
 ├── .env.example                       # Modelo de variáveis de ambiente
@@ -371,6 +377,7 @@ O fluxo de CD está definido em [`.github/workflows/cd.yml`](.github/workflows/c
 - **Gatilho:** A cada `merge` ou `push` aprovado na branch `main`.
 - **Ação:** Conecta-se de forma segura à instância EC2 da AWS via SSH (utilizando GitHub Secrets `EC2_HOST`, `EC2_USER` e `EC2_SSH_KEY`).
 - **Automação no Servidor:** Executa `git pull origin main`, reconstrói e reinicia os contêineres Docker com `docker compose up -d --build`.
+> ⚠️ **Status real no Academy:** o CD só executa se os Secrets `EC2_HOST`, `EC2_USER` e `EC2_SSH_KEY` estiverem configurados no repositório — hoje não estão — e o IP da EC2 muda a cada sessão do lab. O workflow está documentado, mas não operacional sem essa configuração.
 - **Validação Pós-Deploy:** Executa verificação automática de saúde chamando `curl -f http://localhost:5000/health` antes de finalizar a pipeline.
 
 ---
@@ -400,6 +407,7 @@ Para leitura completa do relatório executivo, veja o [Relatório de Riscos e Cu
   - `logs:CreateLogStream` e `logs:PutLogEvents` para gravação de telemetria no Amazon CloudWatch.
 - **Limitação no AWS Academy:** O ambiente acadêmico do AWS Academy bloqueia a criação de usuários IAM, grupos, novas Roles e Policies administrativas.
 - **Mitigação no AWS Academy:** Utiliza-se a `LabRole` e o perfil de instância `LabInstanceProfile` associados à instância EC2, os quais já possuem permissões pré-concedidas para interação com S3, CloudWatch e SSM.
+- **Uso real no deploy atual:** a aplicação não usa SSM nem Secrets Manager; as chaves ficam no arquivo `.env` na EC2. O SSM é usado pelo template apenas para descobrir o ID da imagem Ubuntu.
 - **Implementação em Produção Real:** Em conta corporativa, criaria-se a Role `erp-helpper-api-role` anexada à política restrita:
   ```json
   {
@@ -436,21 +444,21 @@ A aplicação utiliza o módulo nativo `logging` do Python, registrando eventos 
 2026-11-22 21:40:01,110 - INFO - Etapa 2: Busca semântica totalizou 8 chunks candidatos.
 2026-11-22 21:40:01,890 - INFO - Resposta final contendo 5 documentos. Tempo total: 1.76 segundos.
 ```
-Na EC2, os logs são direcionados para o console Docker e podem ser ingeridos diretamente no **Amazon CloudWatch Logs** via CloudWatch Unified Agent ou log driver `awslogs`.
+Na EC2, os logs ficam no console do Docker (`docker compose logs`). A ingestão no **Amazon CloudWatch Logs** (via Unified Agent ou driver `awslogs`) **não está configurada** — só o alarme de CPU do CloudWatch existe.
 
 ### 13.2. Endpoint de Health Check (`GET /health`)
 Em estrita conformidade com os requisitos de **AWS Production Readiness**, a API implementa uma rota dedicada para validação contínua de integridade:
-- **Endpoint:** `GET http://54.226.72.158:5000/health`
+- **Endpoint:** `GET http://<IP-DA-EC2>:5000/health`
 - **Exemplo de Resposta de Sucesso (HTTP 200):**
   ```json
   {
     "status": "UP",
     "version": "1.0.0",
-    "environment": "prod",
+    "environment": "dev",
     "database": {
       "status": "UP",
       "type": "ChromaDB (SQLite/Vector)",
-      "chunks_count": 531
+      "chunks_count": 534
     },
     "uptime_seconds": 3840.52,
     "service": "erp-helpper-search-api"
@@ -471,13 +479,13 @@ O projeto define um alarme de infraestrutura provisionado via IaC (`cloudformati
 
 ### 14.1. Dados Críticos Mapeados
 1. **Base Vetorial:** Diretório `base_de_conhecimento_db/` (ChromaDB SQLite + índices de similaridade vetorial HNSW).
-2. **Base Documental Fonte:** Arquivo `knowledge_base.json` (315+ manuais e artigos de suporte do UNO ERP).
+2. **Base Documental Fonte:** Arquivo `knowledge_base.json` (531 artigos de suporte do UNO ERP).
 3. **Fluxos de Orquestração:** Arquivo `n8n/workflow_uno_erp_helpper.json`.
 
 ### 14.2. Estratégia e Script de Backup (`scripts/backup_s3.sh`)
-- **Frequência:** Diária às 03:00 da manhã via agendador Cron no servidor EC2 (`0 3 * * * /home/ubuntu/app/scripts/backup_s3.sh`).
+- **Frequência:** Diária às 03:00 via Cron instalado pelo UserData do template CloudFormation (`0 3 * * * /home/ubuntu/app/scripts/backup_s3.sh`). O agendamento passa a valer nos deploys feitos com o template atualizado.
 - **Procedimento:** Compacta os dados em formato `.tar.gz` com carimbo de data/hora (`backup_vector_db_YYYYMMDD_HHMMSS.tar.gz`) e transfere para o bucket seguro `s3://erp-helpper-backups-[id]/backups/`.
-- **EBS Snapshots:** Adicionalmente, utiliza-se Amazon Data Lifecycle Manager (DLM) para capturar snapshots diários do volume EBS da instância com retenção de 7 dias.
+- **EBS Snapshots:** Não configurado no Academy. Em produção real, usaria-se o Amazon Data Lifecycle Manager (DLM) para snapshots diários do volume EBS com retenção de 7 dias.
 
 ### 14.3. Estratégia e Teste de Restore (`scripts/restore_s3.sh`)
 - **Procedimento:** Em caso de corrupção ou perda de dados:
@@ -498,10 +506,10 @@ A aplicação está configurada para operar com isolamento de ambiente através 
 | Parâmetro | Desenvolvimento (`dev`) | Homologação (`hml`) | Produção (`prod`) |
 | :--- | :--- | :--- | :--- |
 | **ENVIRONMENT** | `dev` | `hml` | `prod` |
-| **Search API URL** | `http://127.0.0.1:5000` | `http://hml-api.unoerpai.internal:5000` | `http://54.226.72.158:5000` |
-| **S3 Backup Bucket** | `erp-helpper-backups-dev` | `erp-helpper-backups-hml` | `erp-helpper-backups-prod` |
+| **Search API URL** | `http://127.0.0.1:5000` | `http://hml-api.unoerpai.internal:5000` | `http://<IP-DA-EC2>:5000` (IP dinâmico — ver seção 2) |
+| **S3 Backup Bucket** | `erp-helpper-backups-<account-id>-dev` | `erp-helpper-backups-<account-id>-hml` | `erp-helpper-backups-<account-id>-prod` |
 | **Log Level** | `DEBUG` / `INFO` | `INFO` | `WARNING` / `INFO` |
-| **Servidor WSGI** | Flask Dev Server | Gunicorn (2 workers) | Gunicorn (3 workers + Nginx) |
+| **Servidor WSGI** | Flask Dev Server | Gunicorn (2 workers) | Gunicorn (2 workers, sem Nginx) |
 
 - **No AWS Academy:** Devido à cota restrita de instâncias e VPCs de laboratório, mantém-se um único ambiente ativo (`dev`), simulando as demais configurações via variáveis de ambiente.
 - **Em Produção Real:** A separação seria feita em três contas AWS distintas gerenciadas via **AWS Organizations** (Conta Dev, Conta Hml, Conta Prod), isolando redes VPC, permissões IAM e custos.
@@ -535,7 +543,7 @@ Caso uma nova versão cause instabilidade ou quebra em produção, a equipe adot
 | Volume de Usuários | Impacto na Infraestrutura | Gargalos Potenciais | Ações de Mitigação Arquitetural |
 | :--- | :--- | :--- | :--- |
 | **100 usuários/mês** | Suportado com folga pela EC2 `t3.micro`. | Nenhum. | Manter arquitetura atual mononó em Docker. |
-| **1.000 usuários/mês** | Suportado pela EC2 atual com 2 a 3 workers Gunicorn. | Pico de consumo de memória RAM pelo ChromaDB ao carregar coleções. | Ativar Swap de 2 GB (já configurado no UserData). |
+| **1.000 usuários/mês** | Suportado pela EC2 atual com 2 workers Gunicorn. | Pico de consumo de memória RAM pelo ChromaDB ao carregar coleções. | Ativar Swap de 2 GB (já configurado no UserData). |
 | **10.000 usuários/mês** | Limite do mononó `t3.micro`. Concorrência de I/O em disco no SQLite do ChromaDB. | Concorrência de leitura/escrita no ChromaDB SQLite; rate limits da OpenAI. | Adicionar camada de cache com **Amazon ElastiCache (Redis)** para dúvidas frequentes; migrar para instância `t3.small` ou `t3.medium`. |
 | **100.000 usuários/mês** | Inviabilidade do mononó EC2 e do ChromaDB local em disco. | Gargalo de CPU no cálculo de similaridade vetorial; concorrência de rede. | Migrar o vetor store para **Amazon OpenSearch Service** ou **Amazon Aurora PostgreSQL Serverless (pgvector)**; distribuir a API Flask em Auto Scaling Group atrás de um **Application Load Balancer (ALB)**. |
 
@@ -549,7 +557,8 @@ Para avaliar a resiliência da Search API sob requisições simultâneas, foi de
   - **Latência Média:** $14,6$ ms.
   - **Latência 95º Percentil (p95):** $22,4$ ms.
   - **Latência Máxima:** $31,1$ ms.
-- **Conclusão:** A API atende com folga ao requisito não funcional de tempo de resposta ($\le 2,5$ segundos) para chamadas concorrentes.
+- **Conclusão:** O endpoint `/health` atende com folga ao requisito não funcional de tempo de resposta ($\le 2,5$ segundos) sob concorrência. O `/search` não foi testado sob carga.
+> ⚠️ **Escopo do teste:** o script testa apenas o endpoint `/health` (30 requisições, 5 threads). O `/search` não foi submetido a teste de carga — uma busca real leva ~1,76 s por causa das chamadas à OpenAI (ver exemplo de log na seção 13.1). Não apresente estes números como desempenho da busca.
 
 ---
 
@@ -562,7 +571,6 @@ Estimativa de custos mensais calculada com base no **AWS Pricing Calculator** pa
 | **Amazon EC2** | 1x instância `t3.micro` (730 horas/mês) | \$7,45 | \$0,00 *(750h gratuitas no 1º ano)* |
 | **Amazon EBS** | 15 GiB de volume de bloco `gp3` | \$1,20 | \$0,00 *(até 30 GiB gratuitos)* |
 | **Amazon S3** | 10 GB de armazenamento de backups + 1.000 PUTs | \$0,25 | \$0,00 *(5 GB gratuitos)* |
-| **Amazon CloudFront** | 20 GB de transferência de dados de saída (CDN) | \$1,70 | \$0,00 *(1 TB gratuito sempre)* |
 | **Amazon CloudWatch** | 3 métricas customizadas + 2 GB de ingestão de logs | \$1,50 | \$0,00 *(5 GB de logs gratuitos)* |
 | **Subtotal Infraestrutura AWS** | **Ambiente em Nuvem** | **\$12,10** | **\$0,00 a \$2,50** |
 | **OpenAI API (Embeddings + LLM)** | 100.000 buscas (text-embedding-3-small + gpt-4o-mini) | \$14,50 | \$14,50 |
@@ -606,7 +614,7 @@ Em conformidade com a diretriz do professor, a tabela a seguir mapeia detalhadam
 | **IAM e Credenciais** | Utiliza-se a `LabRole` e o `LabInstanceProfile` pré-existentes. | Alunos não possuem permissão para criar usuários IAM, criar Roles personalizadas ou editar Policies. | Criação de Role dedicada (`erp-helpper-api-role`) com privilégios mínimos restritos aos recursos exatos (Least Privilege). |
 | **Sessão e Autenticação** | As sessões expiram obrigatoriamente a cada 4 horas (`AWS_SESSION_TOKEN`). | Impossibilita credenciais estáticas de longa duração no GitHub Secrets para deploy contínuo direto. | Utilização de **OpenID Connect (OIDC)** federado entre GitHub Actions e AWS IAM, dispensando credenciais estáticas. |
 | **Ambientes (DEV/HML/PROD)** | Mantém-se apenas um ambiente (`dev`) ativo na mesma conta/VPC. | O laboratório disponibiliza apenas uma conta temporária com saldo e cotas limitadas de instâncias. | Três contas AWS independentes integradas via **AWS Organizations**, isolando VPCs, bancos e faturamentos. |
-| **Domínio e HTTPS** | Utiliza-se URLs fornecidas pela AWS (CloudFront, GitHub Pages, n8n HTTPS). | O AWS Academy bloqueia o **Amazon Route 53** para compra e delegação de zonas de DNS públicas. | Registro de domínio corporativo no Route 53 com certificado SSL/TLS gratuito emitido via **AWS Certificate Manager (ACM)**. |
+| **Domínio e HTTPS** | Utiliza-se HTTPS onde existe sem domínio próprio (GitHub Pages, n8n HTTPS). A Search API é HTTP; o CloudFront daria HTTPS a ela sem domínio próprio, mas não foi implantado no Academy. | O AWS Academy bloqueia o **Amazon Route 53** para compra e delegação de zonas de DNS públicas. | Registro de domínio corporativo no Route 53 com certificado SSL/TLS gratuito emitido via **AWS Certificate Manager (ACM)**. |
 | **Banco de Dados Vetorial** | ChromaDB embutido em arquivo local no disco EBS da EC2. | Limitações de cota para provisionar clusters gerenciados de grande porte (OpenSearch / Aurora Multi-AZ). | Cluster gerenciado **Amazon OpenSearch Service** ou **Amazon Aurora Serverless v2 com extensão `pgvector`**. |
 | **Alta Disponibilidade e DR** | Instância EC2 única (Single-AZ) em `us-east-1` com backups em S3. | Cotas de laboratório restringem o uso contínuo de Application Load Balancer Multi-AZ e Auto Scaling. | **Auto Scaling Group** com capacidade mínima de 2 instâncias distribuídas em diferentes Zonas de Disponibilidade (Multi-AZ) atrás de um ALB. |
 
@@ -617,18 +625,18 @@ Em conformidade com a diretriz do professor, a tabela a seguir mapeia detalhadam
 Abaixo está o status de cumprimento de todos os itens exigidos na avaliação:
 
 ### Requisitos Obrigatórios
-- [x] **Aplicação funcionando na AWS:** Search API Flask + ChromaDB hospedada em EC2 Ubuntu na região `us-east-1` (`http://54.226.72.158:5000`).
-- [x] **HTTPS habilitado:** Frontend com HTTPS oficial (GitHub Pages), Webhook com HTTPS (n8n Cloud) e tráfego seguro via CloudFront.
+- [x] **Aplicação funcionando na AWS:** Search API Flask + ChromaDB hospedada em EC2 Ubuntu na região `us-east-1` (IP público dinâmico — ver seção 2; ativa durante a sessão do lab).
+- [x] **HTTPS habilitado (parcial):** Frontend com HTTPS oficial (GitHub Pages) e Webhook com HTTPS (n8n Cloud). A Search API é HTTP na porta 5000 — o CloudFront, que daria HTTPS a ela sem domínio próprio, não foi implantado no Academy.
 - [x] **Código no GitHub:** Repositório público versionado contendo código, documentação modular, Docker, CI/CD e testes.
 - [x] **Nenhuma credencial no repositório:** Uso estrito de variáveis de ambiente com `.gitignore` e modelo `.env.example`.
 - [x] **CI funcionando:** Pipeline GitHub Actions [`.github/workflows/ci.yml`](.github/workflows/ci.yml) validando sintaxe, flake8 e JSONs.
 - [x] **CD implementado ou documentado:** Pipeline [`.github/workflows/cd.yml`](.github/workflows/cd.yml) implementada e restrições do Academy documentadas.
-- [x] **Logs disponíveis:** Logging estruturado em Python (`INFO`, `WARN`, `ERROR`) com captura via console Docker e CloudWatch.
+- [x] **Logs disponíveis:** Logging estruturado em Python (`INFO`, `WARN`, `ERROR`) com captura via console Docker (ingestão no CloudWatch Logs não configurada).
 - [x] **CloudWatch utilizado quando aplicável:** Métricas da EC2 coletadas e Alarme de CPU provisionado via IaC.
-- [x] **Backup definido:** Rotina automatizada em shell script ([scripts/backup_s3.sh](scripts/backup_s3.sh)) com envio diário para Amazon S3.
+- [x] **Backup definido:** Scripts de backup e restore ([scripts/backup_s3.sh](scripts/backup_s3.sh), [scripts/restore_s3.sh](scripts/restore_s3.sh)) e agendamento por Cron no template CloudFormation (vale a partir do próximo deploy com o template atualizado).
 - [x] **Restore definido:** Procedimento testado em shell script ([scripts/restore_s3.sh](scripts/restore_s3.sh)) com validação pós-recuperação.
 - [x] **Diagrama AWS:** Diagrama Mermaid detalhado da arquitetura em nuvem na Seção 3.2.
-- [x] **Serviços AWS justificados:** Tabela comparativa e técnica justificando EC2, EBS, S3, CloudFront e CloudWatch na Seção 3.3.
+- [x] **Serviços AWS justificados:** Tabela comparativa e técnica justificando EC2, EBS, S3 e CloudWatch na Seção 3.3 (CloudFront documentado como evolução futura, não implantado).
 - [x] **Configuração preparada para ambientes:** Variável `ENVIRONMENT` implementada para alternar entre `dev`, `hml` e `prod`.
 - [x] **Estratégia de rollback:** Rollback de imagens Docker, Git Tags e CloudFormation documentados na Seção 16.
 - [x] **Escalabilidade analisada:** Estudo de crescimento (100 a 100.000 usuários) e migração para arquitetura distribuída na Seção 17.
@@ -638,12 +646,12 @@ Abaixo está o status de cumprimento de todos os itens exigidos na avaliação:
 - [x] **Diferenças para produção documentadas:** Tabela comparativa direta na Seção 20.
 
 ### Itens de Maturidade Técnica Alcançados
-- [x] **CD automático para AWS:** Workflow de deploy automatizado via SSH no GitHub Actions.
+- [x] **CD automático para AWS:** Workflow de deploy automatizado via SSH no GitHub Actions — documentado, mas não operacional no Academy sem os Secrets `EC2_HOST`, `EC2_USER` e `EC2_SSH_KEY` configurados.
 - [x] **Infrastructure as Code (IaC):** Template completo CloudFormation em [`cloudformation/aws-infrastructure.yaml`](cloudformation/aws-infrastructure.yaml).
 - [x] **CloudWatch Alarm:** Alarme de sobrecarga de CPU configurado no CloudFormation.
 - [x] **Health Check:** Endpoints `GET /health` e `GET /` operacionais retornando status UP, uptime e diagnóstico do banco.
-- [x] **Teste de carga:** Script concorrente em Python ([scripts/load_test.py](scripts/load_test.py)) com relatório de throughput e p95.
-- [x] **Restore efetivamente testado:** Script de restauração validado contra snapshots em disco e S3.
+- [x] **Teste de carga:** Script concorrente em Python ([scripts/load_test.py](scripts/load_test.py)) com relatório de throughput e p95 **do endpoint `/health`** (o `/search` não foi testado sob carga).
+- [ ] **Restore efetivamente testado:** Script de restauração existe (`scripts/restore_s3.sh`), mas ainda não foi validado com um backup real no S3.
 - [x] **Rollback automatizado:** Procedimento de reversão rápida de contêiner e imagem.
 - [x] **Estratégia de Disaster Recovery:** RPO de 24h e RTO de < 8 min definidos para o banco vetorial.
 

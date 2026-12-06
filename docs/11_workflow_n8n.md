@@ -11,7 +11,7 @@ O arquivo com o fluxo completo pronto para importação no n8n encontra-se em:
 
 ```mermaid
 flowchart LR
-    W1["Webhook Principal\n/c7683d30-..."] --> HTTP["HTTP Request\nPOST 44.203.191.31:5000/search"]
+    W1["Webhook Principal\n/c7683d30-..."] --> HTTP["HTTP Request\nPOST <IP-DA-EC2>:5000/search"]
     W2["Webhook Secundario\n/ee72ab4c-..."] --> HTTP
 
     HTTP --> JS1["Code in JavaScript1\n(Unifica Contexto e Fontes)"]
@@ -45,7 +45,7 @@ flowchart LR
 
 ### 2.2. Nó de Consulta RAG (`HTTP Request`)
 - **Tipo:** `n8n-nodes-base.httpRequest` (v4.2)
-- **Endpoint:** `http://44.203.191.31:5000/search` *(Search API Flask em execução na AWS EC2)*
+- **Endpoint:** `http://<IP-DA-EC2>:5000/search` *(Search API Flask em execução na AWS EC2)*
 - **Body Enviado:**
   ```json
   {
@@ -146,6 +146,6 @@ return [{
 3. Selecione o arquivo [`n8n/workflow_uno_erp_helpper.json`](../n8n/workflow_uno_erp_helpper.json).
 4. Associe as suas credenciais da OpenAI no nó **OpenAI Chat Model**.
 5. Verifique a URL do nó **HTTP Request**:
-   - Caso esteja rodando na nuvem AWS, utilize `http://44.203.191.31:5000/search`.
+   - Caso esteja rodando na nuvem AWS, utilize `http://<IP-DA-EC2>:5000/search`.
    - Caso esteja rodando localmente com ngrok, substitua pela sua URL do túnel `https://xxxx.ngrok-free.app/search`.
 6. Clique em **Save** e ative o botão **Active** para colocar o workflow em produção.

@@ -442,7 +442,7 @@ A aplicação utiliza o módulo nativo `logging` do Python, registrando eventos 
 2026-11-22 21:40:01,110 - INFO - Etapa 2: Busca semântica totalizou 8 chunks candidatos.
 2026-11-22 21:40:01,890 - INFO - Resposta final contendo 5 documentos. Tempo total: 1.76 segundos.
 ```
-Na EC2, os logs ficam no console do Docker (`docker compose logs`). A ingestão no **Amazon CloudWatch Logs** (via Unified Agent ou driver `awslogs`) **não está configurada** — só o alarme de CPU do CloudWatch existe.
+O `docker-compose.yml` configura o driver `awslogs` (grupo `/aws/ec2/erp-helpper-api`, região `us-east-1`), então os logs do container são enviados ao **Amazon CloudWatch Logs** a partir da reconstrução do container com o compose atualizado. Antes disso, os logs ficavam só no console do Docker (`docker compose logs`).
 
 ### 13.2. Endpoint de Health Check (`GET /health`)
 Em estrita conformidade com os requisitos de **AWS Production Readiness**, a API implementa uma rota dedicada para validação contínua de integridade:

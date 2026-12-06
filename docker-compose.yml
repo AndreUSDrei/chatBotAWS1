@@ -10,6 +10,12 @@ services:
     environment:
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - PORT=5000
+    logging:
+      driver: awslogs
+      options:
+        awslogs-group: /aws/ec2/erp-helpper-api
+        awslogs-region: us-east-1
+        awslogs-stream-prefix: api
     volumes:
       - ./base_de_conhecimento_db:/app/base_de_conhecimento_db
       - ./knowledge_base.json:/app/knowledge_base.json

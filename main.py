@@ -269,7 +269,8 @@ def root():
         "environment": ENVIRONMENT,
         "endpoints": {
             "health": "/health",
-            "search": "POST /search"
+            "search": "POST /search",
+            "search_fast": "POST /search_fast"
         }
     }), 200
 
@@ -533,6 +534,91 @@ def search():
     except Exception as e:
         logger.critical(f"[ERROR] Erro fatal na rota /search: {str(e)}", exc_info=True)
         return jsonify({"error": "Erro interno do servidor."}), 500
+
+@app.route("/search_fast", methods=["POST"])
+def search_fast():
+    """
+    Versão rápida da busca, usada pelo workflow do n8n para reduzir o delay.
+    Diferenças para o /search: NÃO faz expansão de consulta nem rerank via LLM
+    (as duas chamadas de chat que mais pesam no tempo de resposta). Mantém o
+    match exato por código de rejeição, a busca semântica com a pergunta
+    original (1 embedding) e a busca lexical. Mesmo formato de resposta do
+    /search: lista de {categoria, texto_completo, titulo, url}.
+    Sem OPENAI_API_KEY, degrada para busca lexical + match exato.
+    """
+    if collection_global is None:
+        return jsonify({"error": "Banco de dados não inicializado ou falha no carregamento."}), 503
+
+    start_time = time.time()
+    try:
+        data = request.get_json(force=True, silent=True) or {}
+        pergunta = data.get("query") or data.get("pergunta")
+        if not pergunta:
+            return jsonify({"error": "O campo 'query' ou 'pergunta' é obrigatório."}), 400
+
+        logger.info(f"--- Busca rápida (search_fast) para: '{pergunta}' ---")
+        pergunta_lower = pergunta.lower()
+
+        # 1 - Busca semântica com a pergunta original (1 embedding, sem expansão)
+        candidatos_semanticos = []
+        try:
+            emb_resp = openai_client.embeddings.create(model=MODELO_EMBEDDING, input=[pergunta])
+            emb = emb_resp.data[0].embedding
+            results = collection_global.query(query_embeddings=[emb], n_results=8)
+            if results and results.get("metadatas"):
+                candidatos_semanticos = results["metadatas"][0]
+        except Exception as e:
+            logger.warning(f"search_fast: busca semântica falhou, seguindo só com lexical. Erro: {str(e)}")
+
+        # 2 - Match exato por código de rejeição + busca lexical
+        all_docs = collection_global.get(include=["metadatas"])
+        candidato_match_exato = None
+        m = re.search(r"rejei[cç][aã]o\s*(\d+)", pergunta_lower)
+        if m:
+            alvo = f"rejeição {m.group(1)}"
+            for meta in all_docs.get("metadatas", []):
+                if alvo in (meta.get("title") or "").lower():
+                    candidato_match_exato = meta
+                    logger.info(f"search_fast: match exato encontrado: {meta.get('title')}")
+                    break
+
+        termos = [t for t in re.split(r"\W+", pergunta_lower) if len(t) >= 3]
+        candidatos_textuais = []
+        for meta in all_docs.get("metadatas", []):
+            texto_completo = (meta.get("full_text") or "").lower()
+            titulo = (meta.get("title") or "").lower()
+            keywords = (meta.get("keywords") or "").lower()
+            if any(t in texto_completo or t in titulo or t in keywords for t in termos):
+                candidatos_textuais.append(meta)
+
+        # 3 - Mesclar: match exato primeiro, depois semânticos, depois textuais
+        ordenados = []
+        vistos = set()
+        pool = ([candidato_match_exato] if candidato_match_exato else []) \
+            + candidatos_semanticos + candidatos_textuais
+        for c in pool:
+            doc_id = c.get("document_id")
+            if doc_id is None or doc_id in vistos:
+                continue
+            vistos.add(doc_id)
+            ordenados.append(c)
+            if len(ordenados) >= 5:
+                break
+
+        resposta = [{
+            "categoria": c.get("category", ""),
+            "texto_completo": c.get("full_text", ""),
+            "titulo": c.get("title", ""),
+            "url": c.get("source_url", "")
+        } for c in ordenados]
+
+        logger.info(f"search_fast: {len(resposta)} documentos em {time.time() - start_time:.2f} segundos.")
+        return jsonify(resposta)
+
+    except Exception as e:
+        logger.critical(f"[ERROR] Erro fatal na rota /search_fast: {str(e)}", exc_info=True)
+        return jsonify({"error": "Erro interno do servidor."}), 500
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=False)

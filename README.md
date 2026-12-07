@@ -60,9 +60,9 @@ O **ERP Helpper** é um agente de Inteligência Artificial multicanal projetado 
 | 🌐 **Frontend Web (Chat)** | GitHub Pages | Online | [Acessar Interface do Chatbot](https://AndreUSDrei.github.io/chatBotAWS1/) |
 | ⚡ **Search API (Flask/ChromaDB)** | AWS EC2 + API Gateway | Ativo durante a sessão do lab | `https://cyw6we521l.execute-api.us-east-1.amazonaws.com/search` (HTTPS via API Gateway; o backend aponta para a EC2, cujo IP muda a cada sessão) |
 | ❤️ **Health Check da API** | AWS EC2 + API Gateway | Ativo durante a sessão do lab | `https://cyw6we521l.execute-api.us-east-1.amazonaws.com/health` |
-| ⚡ **Search API — PROD** | AWS EC2 + API Gateway | Ativo durante a sessão do lab | `https://i8hgbaakk6.execute-api.us-east-1.amazonaws.com/search` (stack `erp-helpper-stack-prod`, EC2 i-07bc74bd390c5fe58, IP 44.223.19.232 — muda a cada sessão) |
+| ⚡ **Search API — PROD** | AWS EC2 + API Gateway | Ativo durante a sessão do lab | `https://i8hgbaakk6.execute-api.us-east-1.amazonaws.com/search` (stack `erp-helpper-stack-prod`, EC2 i-07bc74bd390c5fe58, IP dinâmico, muda a cada sessão) |
 | ❤️ **Health Check — PROD** | AWS EC2 + API Gateway | Ativo durante a sessão do lab | `https://i8hgbaakk6.execute-api.us-east-1.amazonaws.com/health` |
-| 🔄 **Webhook do Orquestrador** | n8n Cloud | Ativo | `https://unoerpai.app.n8n.cloud/webhook/c7683d30-5ffb-448b-a9cb-2dac0ac443bb` |
+| 🔄 **Webhook do Orquestrador** | n8n Cloud | Ativo | `https://pi-aws-final.app.n8n.cloud/webhook/f7b222dc-49c7-4ae6-b84d-f374e5c511c3` |
 | 📦 **Workflow n8n Exportado** | Repositório | Disponível | [Arquivo JSON do Fluxo](n8n/workflow_uno_erp_helpper.json) |
 | 📞 **Canal de Voz (simulação local)** | Local | Simulação | Script `test_voice.py` com ElevenLabs TTS; integração telefônica via Twilio não implementada |
 
@@ -628,7 +628,7 @@ Em conformidade com a diretriz do professor, a tabela a seguir mapeia detalhadam
 Abaixo está o status de cumprimento de todos os itens exigidos na avaliação:
 
 ### Requisitos Obrigatórios
-- [x] **Aplicação funcionando na AWS:** Search API Flask + ChromaDB hospedada em EC2 Ubuntu na região `us-east-1`, com entrada HTTPS via API Gateway (`https://cyw6we521l.execute-api.us-east-1.amazonaws.com`); ativa durante a sessão do lab. Ambiente PROD: stack `erp-helpper-stack-prod`, instância i-07bc74bd390c5fe58 (IP 44.223.19.232), API Gateway `https://i8hgbaakk6.execute-api.us-east-1.amazonaws.com`, `/health` HTTP 200 com `environment: prod` e 534 chunks.
+- [x] **Aplicação funcionando na AWS:** Search API Flask + ChromaDB hospedada em EC2 Ubuntu na região `us-east-1`, com entrada HTTPS via API Gateway (`https://cyw6we521l.execute-api.us-east-1.amazonaws.com`); ativa durante a sessão do lab. Ambiente PROD: stack `erp-helpper-stack-prod`, instância i-07bc74bd390c5fe58 (IP <IP-DA-EC2>), API Gateway `https://i8hgbaakk6.execute-api.us-east-1.amazonaws.com`, `/health` HTTP 200 com `environment: prod` e 534 chunks.
 - [x] **HTTPS habilitado:** Frontend com HTTPS (GitHub Pages), Webhook com HTTPS (n8n Cloud) e Search API com HTTPS via API Gateway (`https://cyw6we521l.execute-api.us-east-1.amazonaws.com`). Domínio próprio não necessário, conforme o requisito 2.
 - [x] **Código no GitHub:** Repositório público versionado contendo código, documentação modular, Docker, CI/CD e testes.
 - [x] **Nenhuma credencial no repositório:** Uso estrito de variáveis de ambiente com `.gitignore` e modelo `.env.example`.
